@@ -89,7 +89,7 @@ def main():
           "\"otp never arrives\") and applies the NLTK **Porter stemmer**.", "",
           "| ticket | original | `clean_text` | `preprocess` |", "|---|---|---|---|"]
     for tid, r in ex.iterrows():
-        R.append(f"| {tid} | {r.ticket_text} | {' '.join(clean_text(r.ticket_text))} | "
+        R.append(f"| {tid} | `{r.ticket_text}` | {' '.join(clean_text(r.ticket_text))} | "
                  f"{' '.join(preprocess(r.ticket_text))} |")
     import re
     leftovers = sum(bool(re.search(r"http|www|@|#|ord\d|[^a-z ]", " ".join(clean_text(s)))) for s in tk.ticket_text)
@@ -277,7 +277,7 @@ def finish(R, s):
     for i, e in enumerate(s["errs"], 1):
         cause = ERROR_CAUSES.get(e["ticket"], "Second distracting complaint or vocabulary shared with the predicted class.")
         who = e["classifier"] + (" (TF-IDF also wrong)" if e["both wrong"] and "MLP" in e["classifier"] else "")
-        rows.append(f"| {i} | {e['ticket']} | {who} | {e['text']} | {e['true']} | {e['predicted']} | {cause} |")
+        rows.append(f"| {i} | {e['ticket']} | {who} | `{e['text']}` | {e['true']} | {e['predicted']} | {cause} |")
     names = {"tfidf": "TF-IDF + logistic regression", "mlp": "MiniLM embeddings + MLP"}
     chosen = names[s["better"]]
     choice = "\n".join([
