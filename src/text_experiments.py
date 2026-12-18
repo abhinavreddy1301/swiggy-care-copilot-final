@@ -134,7 +134,7 @@ def main():
     dfreq = sum(term in d for d in docs)
     tf, idf = cnt / n_terms, np.log(n_docs / dfreq)
     val = tfidf_manual(docs, di, term)
-    scores = sorted({(w, tfidf_manual(docs, di, w)) for w in set(doc)}, key=lambda x: -x[1])[:5]
+    scores = sorted({(w, tfidf_manual(docs, di, w)) for w in set(doc)}, key=lambda x: (-x[1], x[0]))[:5]
     R += [f"**`tfidf_manual` worked example.** Ticket {tk.ticket_id[di]} (row {di}): \"{tk.ticket_text[di]}\"", "",
           f"Preprocessed tokens ({n_terms}): `{' '.join(doc)}`", "",
           f"1. term frequency: tf = count(\"{term}\") / total terms = {cnt} / {n_terms} = **{tf:.6f}**",

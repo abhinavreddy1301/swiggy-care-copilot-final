@@ -54,8 +54,8 @@ Five highest-scoring terms of this ticket under `tfidf_manual`:
 
 | rank | term | tf-idf |
 |---|---|---|
-| 1 | noth | 0.597253 |
-| 2 | come | 0.597253 |
+| 1 | come | 0.597253 |
+| 2 | noth | 0.597253 |
 | 3 | promis | 0.468902 |
 | 4 | account | 0.435457 |
 | 5 | disappoint | 0.423286 |
