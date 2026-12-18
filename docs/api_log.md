@@ -14,7 +14,7 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 #### Health check
 
-`GET /health` -> HTTP 200 in **1.2 ms**
+`GET /health` -> HTTP 200 in **1.3 ms**
 
 Request:
 
@@ -38,7 +38,7 @@ Response:
 
 #### Valid: very late order ORD000266
 
-`POST /predict-risk` -> HTTP 200 in **36.0 ms**
+`POST /predict-risk` -> HTTP 200 in **41.2 ms**
 
 Request:
 
@@ -82,7 +82,7 @@ Response:
 
 #### Valid: on-time order ORD000002 (DD-MM-YYYY date, missing rating, flag omitted)
 
-`POST /predict-risk` -> HTTP 200 in **15.9 ms**
+`POST /predict-risk` -> HTTP 200 in **18.6 ms**
 
 Request:
 
@@ -125,7 +125,7 @@ Response:
 
 #### Invalid: malformed order_id, unknown payment_mode, items_count 0
 
-`POST /predict-risk` -> HTTP 422 in **1.4 ms**
+`POST /predict-risk` -> HTTP 422 in **1.6 ms**
 
 Request:
 
@@ -204,7 +204,7 @@ Response:
 
 #### Valid: late delivery
 
-`POST /triage` -> HTTP 200 in **10.5 ms**
+`POST /triage` -> HTTP 200 in **11.4 ms**
 
 Request:
 
@@ -226,7 +226,7 @@ Response:
 
 #### Valid: payment problem
 
-`POST /triage` -> HTTP 200 in **10.9 ms**
+`POST /triage` -> HTTP 200 in **8.9 ms**
 
 Request:
 
@@ -248,7 +248,7 @@ Response:
 
 #### Invalid: blank text
 
-`POST /triage` -> HTTP 422 in **1.1 ms**
+`POST /triage` -> HTTP 422 in **1.2 ms**
 
 Request:
 
@@ -281,7 +281,7 @@ Response:
 
 #### Invalid: wrong field name
 
-`POST /triage` -> HTTP 422 in **0.7 ms**
+`POST /triage` -> HTTP 422 in **0.9 ms**
 
 Request:
 
@@ -324,7 +324,7 @@ Response:
 
 #### Valid: order with delay (new session s1)
 
-`POST /ask` -> HTTP 200 in **33.2 ms**
+`POST /ask` -> HTTP 200 in **44.5 ms**
 
 Request:
 
@@ -399,7 +399,7 @@ Response:
 
 #### Valid: follow-up in the same session uses memory (no order ID)
 
-`POST /ask` -> HTTP 200 in **30.1 ms**
+`POST /ask` -> HTTP 200 in **36.4 ms**
 
 Request:
 
@@ -474,7 +474,7 @@ Response:
 
 #### Valid: policy question
 
-`POST /ask` -> HTTP 200 in **15.5 ms**
+`POST /ask` -> HTTP 200 in **21.2 ms**
 
 Request:
 
@@ -534,7 +534,7 @@ Response:
 
 #### Valid input, refused by the agent: malformed order ID
 
-`POST /ask` -> HTTP 200 in **9.7 ms**
+`POST /ask` -> HTTP 200 in **13.6 ms**
 
 Request:
 
@@ -567,7 +567,7 @@ Response:
 
 #### Invalid: missing session_id
 
-`POST /ask` -> HTTP 422 in **1.1 ms**
+`POST /ask` -> HTTP 422 in **1.3 ms**
 
 Request:
 
@@ -603,14 +603,14 @@ Measured in-process with `time.perf_counter()` after one warm-up call (model v2,
 
 | mode                    |   orders |   total time (ms) |   time per order (ms) |
 |:------------------------|---------:|------------------:|----------------------:|
-| real-time `predict_one` |  100.000 |          1143.766 |                11.438 |
-| batch `predict_batch`   | 4000.000 |            55.853 |                 0.014 |
+| real-time `predict_one` |  100.000 |          1219.784 |                12.198 |
+| batch `predict_batch`   | 4000.000 |            39.175 |                 0.010 |
 
-Average `predict_one` time over 100 calls: **11.44 ms**; one `predict_batch` over 4000 orders: **55.9 ms** (819 times less time per order).
+Average `predict_one` time over 100 calls: **12.20 ms**; one `predict_batch` over 4000 orders: **39.2 ms** (1245 times less time per order).
 
 **Agreement check** on 20 random orders (`random.Random(42)`): largest difference between `predict_one` and the in-memory `predict_batch` probabilities = **0.0e+00** (required <= 1e-9); against the written CSV = 4.6e-13 (required <= 1e-6).
 
 **Which mode for which use case.**
 - **Batch** for the nightly (or hourly) proactive-check list: score every order delivered that day, sort by risk and hand care managers the orders at or above the threshold. Throughput matters and nobody is waiting, so the vectorised batch path (a fraction of a millisecond per order) is the right tool.
-- **Real-time** for live channels: a customer writing in chat (`/ask`), an agent opening an order, or a ticket arriving at `/predict-risk`. One order must be scored immediately; about 11 ms per call is well within a chat response, and per-call overhead (building one row of features) does not matter.
+- **Real-time** for live channels: a customer writing in chat (`/ask`), an agent opening an order, or a ticket arriving at `/predict-risk`. One order must be scored immediately; about 12 ms per call is well within a chat response, and per-call overhead (building one row of features) does not matter.
 
