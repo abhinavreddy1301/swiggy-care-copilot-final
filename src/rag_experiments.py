@@ -98,13 +98,16 @@ def main():
           f"{len(text)}-character handbook | {len(fix)} |", "",
           f"{len(cut)} of the {len(fix)} fixed-size chunks start or end in the middle of a word. Three examples "
           "(text shown between the `|` marks, exactly as cut):", ""]
+    def flat(t):
+        return t.replace("\n", " ")  # newlines would break the Markdown line
+
     for c in cut[:3]:
         first, last = text[c["start"]:c["start"] + 25], text[c["end"] - 25:c["end"]]
         R += [f"- **{c['chunk_id']}** (characters {c['start']}-{c['end']}, overlaps {', '.join(c['policies'])}): "
               f"`|{' '.join(c['text'].split())}|`",
-              f"  - starts {'mid-word' if mid_word_start(c) else 'cleanly'} (`...{text[max(0, c['start'] - 12):c['start']]}|"
-              f"{text[c['start']:c['start'] + 12]}...`), ends {'mid-word' if mid_word_end(c) else 'cleanly'} "
-              f"(`...{text[c['end'] - 12:c['end']]}|{text[c['end']:c['end'] + 12]}...`)."]
+              f"  - starts {'mid-word' if mid_word_start(c) else 'cleanly'} (`...{flat(text[max(0, c['start'] - 12):c['start']])}|"
+              f"{flat(text[c['start']:c['start'] + 12])}...`), ends {'mid-word' if mid_word_end(c) else 'cleanly'} "
+              f"(`...{flat(text[c['end'] - 12:c['end']])}|{flat(text[c['end']:c['end'] + 12])}...`)."]
     R += ["", "**What the cuts do to meaning.** A chunk that starts with \"ent method\" or \"aced.\" begins with a "
           "word fragment the embedding model cannot read, and a chunk that ends in \"the paym\" or \"Verified "
           "complaints receive a ref\" loses the end of the rule, so the amount or condition that answers the question "

@@ -14,13 +14,9 @@ Every number below is written by `python -m src.rag_experiments`; the embedding 
 - **F001** (characters 200-400, overlaps P01, P02): `|more after the promised ETA, the credit is 100 INR. Credits are added automatically within 24 hours and do not need a request. ## P02 - Refund Timelines Approved refunds go back to the original paym|`
   - starts cleanly (`...0 minutes or| more after ...`), ends mid-word (`...riginal paym|ent method. ...`).
 - **F002** (characters 400-600, overlaps P02): `|ent method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was pl|`
-  - starts mid-word (`...riginal paym|ent method. ...`), ends mid-word (`...order was pl|aced.
-
-## P0...`).
+  - starts mid-word (`...riginal paym|ent method. ...`), ends mid-word (`...order was pl|aced.  ## P0...`).
 - **F003** (characters 600-800, overlaps P02, P03): `|aced. ## P03 - Missing or Wrong Items A missing or incorrect item must be reported within 2 hours of delivery. Care will either refund the value of the affected item or arrange a replacement delivery|`
-  - starts mid-word (`...order was pl|aced.
-
-## P0...`), ends cleanly (`...ent delivery|, whichever ...`).
+  - starts mid-word (`...order was pl|aced.  ## P0...`), ends cleanly (`...ent delivery|, whichever ...`).
 
 **What the cuts do to meaning.** A chunk that starts with "ent method" or "aced." begins with a word fragment the embedding model cannot read, and a chunk that ends in "the paym" or "Verified complaints receive a ref" loses the end of the rule, so the amount or condition that answers the question sits in the next chunk. Many chunks also straddle two policies (F003 ends P02 and starts P03), so one vector mixes two topics and the answer cannot be attributed to a single policy ID. Section chunks keep each rule whole and labelled.
 
