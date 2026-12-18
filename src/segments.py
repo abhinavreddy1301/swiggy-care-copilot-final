@@ -3,7 +3,7 @@
 Run from the repository root:  python -m src.segments
 Reads data/processed/orders_features.csv, writes data/processed/customer_segments.csv,
 data/processed/orders_model.csv, models/segmenter.pkl and a markdown fragment
-docs/_segments.md that src/train.py embeds in docs/modelling_report.md.
+data/processed/segments_report_fragment.md that src/train.py embeds in docs/modelling_report.md.
 """
 import os
 
@@ -20,6 +20,7 @@ SEG_COLS = ["orders_last_90d", "avg_order_value_inr", "customer_tenure_days"]
 SEGMENTS_CSV = os.path.join("data", "processed", "customer_segments.csv")
 MODEL_CSV = os.path.join("data", "processed", "orders_model.csv")
 SEGMENTER_PKL = os.path.join("models", "segmenter.pkl")
+SEGMENTS_FRAGMENT = os.path.join("data", "processed", "segments_report_fragment.md")  # embedded by src/train.py
 FINAL_K = 3
 
 
@@ -111,7 +112,7 @@ def main():
         "customer never seen before, assigns the nearest centroid using the saved scaler and K-Means model).",
         "",
     ]
-    with open(os.path.join("docs", "_segments.md"), "w") as f:
+    with open(SEGMENTS_FRAGMENT, "w") as f:
         f.write("\n".join(lines))
     print(sweep); print(prof)
 

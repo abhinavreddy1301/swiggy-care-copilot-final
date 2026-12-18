@@ -26,7 +26,7 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 from src.features import DISTANCE_LABELS
-from src.segments import FINAL_K, MODEL_CSV
+from src.segments import FINAL_K, MODEL_CSV, SEGMENTS_FRAGMENT
 
 FEATURE_COLUMNS_JSON = os.path.join("models", "feature_columns.json")
 REPORT = os.path.join("docs", "modelling_report.md")
@@ -136,7 +136,7 @@ def main():
     with open(FEATURE_COLUMNS_JSON, "w") as f:
         json.dump(feature_cols, f, indent=1)
     R = []  # report lines
-    seg_md = open(os.path.join("docs", "_segments.md")).read()
+    seg_md = open(SEGMENTS_FRAGMENT).read()
     R += ["# Modelling report (Part B)", "",
           "Every number below is written by `python -m src.segments` (section 1) and `python -m src.train` (sections 2-9)",
           "from the committed data. Models predict `refund_requested`.", "", seg_md]

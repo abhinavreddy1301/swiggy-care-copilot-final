@@ -219,4 +219,4 @@ Sample sizes: Metro 634 test orders with 67 refunds; Tier-2 166 orders with only
 - `models/model_v2.pkl`: champion = **Tuned XGBoost (RandomizedSearchCV)**.
 - `models/model_registry.md` lists both with their test ROC AUC and F1.
 
-Total training run time: 103 s.
+Total training run time: 100 s.
