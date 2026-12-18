@@ -32,13 +32,16 @@ def build_prompt(query, chunks, history=None, sufficient=True):
     chunks: list of {'source': tag, 'text': str}; tag is a policy ID such as 'P05' or 'MEMORY'.
         Each is written as one line '[<tag>] <text>' in the Context section, in the given order.
     history: optional list of {'role', 'text'} turns (the memory buffer view).
-    sufficient: False (or an empty chunk list) marks the Context as insufficient.
+    sufficient: False (or an empty chunk list) marks the Context as insufficient: the first Context line is
+        then the [INSUFFICIENT CONTEXT] marker (any [MEMORY] chunks are kept after it).
     """
     s = _static_sections()
-    if sufficient and chunks:
-        ctx = "\n".join(f"[{c['source']}] {_one_line(c['text'])}" for c in chunks)
-    else:
-        ctx = f"{INSUFFICIENT_MARKER} No handbook section, tool result or memory is relevant enough to answer."
+    lines = [f"[{c['source']}] {_one_line(c['text'])}" for c in (chunks or [])]
+    if not (sufficient and chunks):
+        # the marker comes first; any memory lines the agent passes stay in the prompt below it
+        lines = [f"{INSUFFICIENT_MARKER} No handbook section or tool result is relevant enough to answer."] + \
+                [ln for ln in lines if ln.startswith("[MEMORY]")]
+    ctx = "\n".join(lines)
     hist = "\n".join(f"{t['role']}: {_one_line(t['text'])}" for t in (history or [])) or "(no earlier turns)"
     return "\n\n".join([
         "## Goal\n" + s["Goal"],
