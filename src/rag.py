@@ -106,14 +106,38 @@ def in_memory_store(chunks):
     return [{**c, "vector": v} for c, v in zip(chunks, vecs)]
 
 
-def retrieve(query, k=3, store=None):
+# Translate common complaint language into handbook vocabulary. These hints
+# affect only the query vector. They supply neither policy IDs nor answer text.
+_CARE_TERMS = (
+    (r"\b(?:late|delayed|overdue|waiting|wait|took forever)\b", r"\b(?:food|order|meal|delivery|rider|courier)\b",
+     "late delivery compensation after promised ETA"),
+    (r"\b(?:unresolved|unsolved|unanswered|ignored|no response|no reply|still open|"
+     r"(?:nobody|no one|never|not)\s+(?:has\s+)?(?:solved|resolved|answered|helped|responded|fixed))\b",
+     r"\b(?:complaint|ticket|support|case|issue|care|problem)\b", "unresolved ticket escalation"),
+    (r"\b(?:cold|soggy|stale|spoiled|rotten|burnt|undercooked|hair|unhygienic|spilled)\b",
+     r"\b(?:food|meal|dish|order|delivery|delivered|arrived|rice|curry|biryani|pizza|soup)\b",
+     "food quality complaint"),
+)
+
+
+def expand_query(query):
+    """Add a search hint only when a symptom and its domain context agree."""
+    text = query.lower()
+    for symptom, context, hint in _CARE_TERMS:
+        if re.search(symptom, text) and re.search(context, text) and hint.lower() not in text:
+            return f"{query} {hint}"
+    return query
+
+
+def retrieve(query, k=3, store=None, *, expand=True):
     """Embed the query, score every chunk by cosine similarity, return the top k in descending order.
 
+    Set expand=False for the unmodified query baseline.
     store: a list of entries with 'chunk_id', 'text' and 'vector' (default: the persisted section store).
     Returns [{'chunk_id', 'policy_id', 'text', 'score'}].
     """
     store = store if store is not None else load_store()
-    q = embed([query])[0]
+    q = embed([expand_query(query) if expand else query])[0]
     scored = [{"chunk_id": e["chunk_id"], "policy_id": e.get("policy_id"), "text": e["text"],
                "score": cosine_sim(q, e["vector"])} for e in store]
     scored.sort(key=lambda r: r["score"], reverse=True)

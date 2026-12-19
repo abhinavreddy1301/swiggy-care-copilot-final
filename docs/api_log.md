@@ -14,7 +14,7 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 #### Health check
 
-`GET /health` -> HTTP 200 in **1.3 ms**
+`GET /health` -> HTTP 200 in **1.5 ms**
 
 Request:
 
@@ -38,7 +38,7 @@ Response:
 
 #### Valid: very late order ORD000266
 
-`POST /predict-risk` -> HTTP 200 in **41.2 ms**
+`POST /predict-risk` -> HTTP 200 in **94.0 ms**
 
 Request:
 
@@ -82,7 +82,7 @@ Response:
 
 #### Valid: on-time order ORD000002 (DD-MM-YYYY date, missing rating, flag omitted)
 
-`POST /predict-risk` -> HTTP 200 in **18.6 ms**
+`POST /predict-risk` -> HTTP 200 in **28.8 ms**
 
 Request:
 
@@ -125,7 +125,7 @@ Response:
 
 #### Invalid: malformed order_id, unknown payment_mode, items_count 0
 
-`POST /predict-risk` -> HTTP 422 in **1.6 ms**
+`POST /predict-risk` -> HTTP 422 in **2.3 ms**
 
 Request:
 
@@ -166,10 +166,10 @@ Response:
     "body",
     "order_id"
    ],
-   "msg": "String should match pattern '^ORD\\d{6}$'",
+   "msg": "String should match pattern '^ORD[0-9]{6}$'",
    "input": "ORD00026",
    "ctx": {
-    "pattern": "^ORD\\d{6}$"
+    "pattern": "^ORD[0-9]{6}$"
    }
   },
   {
@@ -204,7 +204,7 @@ Response:
 
 #### Valid: late delivery
 
-`POST /triage` -> HTTP 200 in **11.4 ms**
+`POST /triage` -> HTTP 200 in **54.6 ms**
 
 Request:
 
@@ -226,7 +226,7 @@ Response:
 
 #### Valid: payment problem
 
-`POST /triage` -> HTTP 200 in **8.9 ms**
+`POST /triage` -> HTTP 200 in **29.5 ms**
 
 Request:
 
@@ -248,7 +248,7 @@ Response:
 
 #### Invalid: blank text
 
-`POST /triage` -> HTTP 422 in **1.2 ms**
+`POST /triage` -> HTTP 422 in **3.8 ms**
 
 Request:
 
@@ -281,7 +281,7 @@ Response:
 
 #### Invalid: wrong field name
 
-`POST /triage` -> HTTP 422 in **0.9 ms**
+`POST /triage` -> HTTP 422 in **3.3 ms**
 
 Request:
 
@@ -324,7 +324,7 @@ Response:
 
 #### Valid: order with delay (new session s1)
 
-`POST /ask` -> HTTP 200 in **44.5 ms**
+`POST /ask` -> HTTP 200 in **104.8 ms**
 
 Request:
 
@@ -399,7 +399,7 @@ Response:
 
 #### Valid: follow-up in the same session uses memory (no order ID)
 
-`POST /ask` -> HTTP 200 in **36.4 ms**
+`POST /ask` -> HTTP 200 in **147.4 ms**
 
 Request:
 
@@ -474,7 +474,7 @@ Response:
 
 #### Valid: policy question
 
-`POST /ask` -> HTTP 200 in **21.2 ms**
+`POST /ask` -> HTTP 200 in **56.4 ms**
 
 Request:
 
@@ -497,26 +497,26 @@ Response:
  ],
  "trace": [
   {
-   "thought": "This is a policy question or a complaint without an order ID (category refund_status), so I search the policy handbook.",
+   "thought": "Use category-guided policy search (category refund_status).",
    "action": "search_policy",
-   "action_input": "How long does a card refund take?",
+   "action_input": "How long does a card refund take? refund timelines",
    "observation": {
-    "query": "How long does a card refund take?",
+    "query": "How long does a card refund take? refund timelines",
     "results": [
      {
       "policy_id": "P02",
-      "score": 0.668,
+      "score": 0.6914862897453145,
       "text": "P02 - Refund Timelines. Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed."
      },
      {
       "policy_id": "P05",
-      "score": 0.3242,
+      "score": 0.28439739482095727,
       "text": "P05 - Failed Payments with Amount Deducted. If money is deducted but the order is not confirmed, the amount is reversed automatically within 48 hours. If the reversal has not appeared after 48 hours, the customer should contact care with the transaction reference."
      },
      {
-      "policy_id": "P01",
-      "score": 0.3027,
-      "text": "P01 - Late Delivery Compensation. When an order arrives 30 minutes or more after the promised ETA, the customer receives a 50 INR wallet credit. When it arrives 60 minutes or more after the promised ETA, the credit is 100 INR. Credits are added automatically within 24 hours and do not need a request."
+      "policy_id": "P12",
+      "score": 0.2824956755360323,
+      "text": "P12 - Escalation. A ticket that stays unresolved for 48 hours is escalated to a senior care executive, who must respond within 24 hours. Orders flagged as high refund risk are reviewed by a human before any automatic rejection."
      }
     ]
    }
@@ -534,7 +534,7 @@ Response:
 
 #### Valid input, refused by the agent: malformed order ID
 
-`POST /ask` -> HTTP 200 in **13.6 ms**
+`POST /ask` -> HTTP 200 in **62.2 ms**
 
 Request:
 
@@ -567,7 +567,7 @@ Response:
 
 #### Invalid: missing session_id
 
-`POST /ask` -> HTTP 422 in **1.3 ms**
+`POST /ask` -> HTTP 422 in **1.9 ms**
 
 Request:
 
@@ -603,14 +603,14 @@ Measured in-process with `time.perf_counter()` after one warm-up call (model v2,
 
 | mode                    |   orders |   total time (ms) |   time per order (ms) |
 |:------------------------|---------:|------------------:|----------------------:|
-| real-time `predict_one` |  100.000 |          1219.784 |                12.198 |
-| batch `predict_batch`   | 4000.000 |            39.175 |                 0.010 |
+| real-time `predict_one` |  100.000 |          2159.939 |                21.599 |
+| batch `predict_batch`   | 4000.000 |            64.645 |                 0.016 |
 
-Average `predict_one` time over 100 calls: **12.20 ms**; one `predict_batch` over 4000 orders: **39.2 ms** (1245 times less time per order).
+Average `predict_one` time over 100 calls: **21.60 ms**; one `predict_batch` over 4000 orders: **64.6 ms** (1336 times less time per order).
 
 **Agreement check** on 20 random orders (`random.Random(42)`): largest difference between `predict_one` and the in-memory `predict_batch` probabilities = **0.0e+00** (required <= 1e-9); against the written CSV = 4.6e-13 (required <= 1e-6).
 
 **Which mode for which use case.**
 - **Batch** for the nightly (or hourly) proactive-check list: score every order delivered that day, sort by risk and hand care managers the orders at or above the threshold. Throughput matters and nobody is waiting, so the vectorised batch path (a fraction of a millisecond per order) is the right tool.
-- **Real-time** for live channels: a customer writing in chat (`/ask`), an agent opening an order, or a ticket arriving at `/predict-risk`. One order must be scored immediately; about 12 ms per call is well within a chat response, and per-call overhead (building one row of features) does not matter.
+- **Real-time** for live channels: a customer writing in chat (`/ask`), an agent opening an order, or a ticket arriving at `/predict-risk`. One order must be scored immediately; about 22 ms per call is well within a chat response, and per-call overhead (building one row of features) does not matter.
 

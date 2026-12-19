@@ -8,14 +8,14 @@ in docs/agent_report.md and implemented in `reason` below.
 
 | rule | condition                                                             | tools                                                         |
 | R1   | message empty or whitespace                                           | none -> polite refusal                                        |
-| R2   | a token like ORD<digits> is present but is not ORD + exactly 6 digits | none -> polite refusal                                        |
+| R2   | malformed order reference (including mixed letters and digits)         | none -> polite refusal                                        |
 | R3   | memory question ("remind me", "what is my name", "what did I ask"...) | none -> answer from key facts or vector recall, tag [MEMORY]  |
 | R4   | well-formed order ID in the message (any category)                    | get_order_details; if found: check_delay_compensation,        |
 |      |                                                                       | predict_refund_risk; if not found: stop -> polite refusal     |
 | R5   | no ID, but the message is about lateness / compensation and a         | same as R4 with the remembered ID                             |
 |      | remembered last_order_id exists                                       |                                                               |
 | R6   | introduction only (name or city stated, no question, no complaint)    | none -> greeting from key facts, tag [MEMORY]                 |
-| R7   | anything else: a policy question or a complaint without an order ID   | search_policy (answer only if top-1 score >= MIN_SCORE)       |
+| R7   | policy search, focused by supported high-confidence categories        | search_policy (answer only if top-1 score >= MIN_SCORE)       |
 """
 import re
 
@@ -23,9 +23,9 @@ from src.llm import NO_ANSWER, build_prompt, mock_llm
 from src.memory import Memory
 from src.rag import MIN_SCORE
 from src.text import classify_ticket
-from src.tools import ORDER_ID_RE, TOOLS
+from src.tools import TOOLS
+from src.order_ids import parse_order_ids
 
-ANY_ORDER_TOKEN = re.compile(r"\bORD\d+\b", re.IGNORECASE)
 MEMORY_Q = re.compile(r"\b(remind me|what is my name|what's my name|who am i|which order|what did i (ask|say)|"
                       r"earlier|previously|before about)\b", re.IGNORECASE)
 RECALL_Q = re.compile(r"\b(what did i (ask|say)|earlier|previously|before about)\b", re.IGNORECASE)
@@ -39,11 +39,33 @@ POLITE_EMPTY = ("Sorry, I did not receive a message. Please type your question o
                 "(for example ORD000123) and I will help.")
 
 
+# A six-class classifier must pick a category even for unrelated requests.
+# Require both confidence and supporting language before adding a topic.
+MIN_ROUTE_CONFIDENCE = 0.80
+POLICY_ROUTES = {
+    "late_delivery": (r"late|delay\w*|wait\w*|forever|overdue|eta|rider", "late delivery compensation after promised ETA"),
+    "wrong_or_missing_item": (r"missing|wrong|forgot\w*|absent|instead|incomplete|someone else's", "missing or incorrect item"),
+    "food_quality": (r"cold|stale|soggy|burnt|spilled|rotten|hair|undercooked|inedible", "food quality complaint"),
+    "payment_failure": (r"debited|deducted|charged|failed|declined|unpaid|pending", "failed payment amount deducted"),
+    "refund_status": (r"refund\w*|money back|credited", "refund timelines"),
+    "app_or_account": (r"app|crash\w*|freez\w*|screen", "app problems"),
+}
+
+
+def policy_query(p):
+    """Use a supported ticket topic to focus search. Always search all sections."""
+    route = POLICY_ROUTES.get(p["category"])
+    text = p["text"]
+    if route and (p["category_confidence"] or 0) >= MIN_ROUTE_CONFIDENCE:
+        cues, topic = route
+        if re.search(rf"\b(?:{cues})\b", text, re.I) and topic.lower() not in text.lower():
+            return f"{text} {topic}"
+    return text
+
+
 def perceive(message, memory):
     text = "" if message is None else str(message)
-    tokens = [t.upper() for t in ANY_ORDER_TOKEN.findall(text)]
-    valid = [t for t in tokens if ORDER_ID_RE.match(t)]
-    malformed = [t for t in tokens if not ORDER_ID_RE.match(t)]
+    valid, malformed = parse_order_ids(text)
     category, confidence = classify_ticket(text) if text.strip() else (None, None)
     return {"text": text, "order_id": valid[0] if valid else None, "malformed_ids": malformed,
             "category": category, "category_confidence": round(confidence, 4) if confidence is not None else None,
@@ -75,8 +97,9 @@ def reason(p, memory):
     if (memory and memory.get_fact("name", None) or memory and memory.get_fact("city", None)) \
             and not QUESTION.search(text) and not COMPLAINT.search(text) and memory.user_turns <= 1:
         return "R6", "The customer is introducing themselves; I greet them using the key facts.", []
-    return "R7", (f"This is a policy question or a complaint without an order ID (category {p['category']}), so I "
-                  "search the policy handbook."), [("search_policy", text)]
+    query = policy_query(p)
+    mode = "category-guided" if query != text else "general"
+    return "R7", f"Use {mode} policy search (category {p['category']}).", [("search_policy", query)]
 
 
 def _comp_chunk(details, comp):

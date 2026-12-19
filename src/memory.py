@@ -1,6 +1,7 @@
 """Part E: conversation memory with a buffer, key facts and vector memory."""
 import re
 
+from src.order_ids import parse_order_ids
 from src.rag import cosine_sim
 from src.text import embed
 
@@ -8,7 +9,6 @@ MAX_CONTEXT_TOKENS = 150  # tokens approximated as whitespace-separated words
 
 NAME_RE = re.compile(r"\b(?:I am|I'm|[Mm]y name is)\s+([A-Z][a-zA-Z]+)")
 CITY_RE = re.compile(r"\bfrom\s+([A-Z][a-zA-Z]+)")
-ORDER_RE = re.compile(r"\bORD\d{6}\b", re.IGNORECASE)
 
 
 def count_tokens(text):
@@ -39,9 +39,9 @@ class Memory:
         m = CITY_RE.search(text)
         if m:
             changed["city"] = m.group(1)
-        ids = ORDER_RE.findall(text)
-        if ids:
-            changed["last_order_id"] = ids[-1].upper()
+        ids, malformed = parse_order_ids(text)
+        if ids and not malformed:
+            changed["last_order_id"] = ids[-1]
         self.facts.update(changed)
         return changed
 

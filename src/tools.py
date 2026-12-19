@@ -1,12 +1,12 @@
 """Part E: the four agent tools. Each is a plain function that returns a dictionary and never raises
 on bad input (malformed or unknown order IDs come back as {"error": ...})."""
 import os
-import re
 
 import pandas as pd
 
+from src.order_ids import ORDER_ID_RE
+
 CLEAN_ORDERS = os.path.join("data", "processed", "orders_clean.csv")
-ORDER_ID_RE = re.compile(r"^ORD\d{6}$")
 P01_RULES = [(60, 100), (30, 50)]  # (minimum delay in minutes, wallet credit in INR), checked in order
 _orders = None
 
@@ -20,7 +20,7 @@ def _order_table():
 
 def _lookup(order_id):
     """Return (row, None) or (None, error message)."""
-    if not isinstance(order_id, str) or not ORDER_ID_RE.match(order_id):
+    if not isinstance(order_id, str) or not ORDER_ID_RE.fullmatch(order_id):
         return None, f"malformed order ID {order_id!r}: expected ORD followed by exactly six digits"
     t = _order_table()
     if order_id not in t.index:
@@ -79,7 +79,7 @@ def search_policy(query):
     if not str(query).strip():
         return {"error": "empty query"}
     hits = retrieve(str(query), k=3)
-    return {"query": query, "results": [{"policy_id": h["policy_id"], "score": round(h["score"], 4), "text": h["text"]}
+    return {"query": query, "results": [{"policy_id": h["policy_id"], "score": h["score"], "text": h["text"]}
                                         for h in hits]}
 
 

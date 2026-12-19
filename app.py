@@ -27,7 +27,7 @@ SESSIONS: dict[str, Memory] = {}
 class OrderIn(BaseModel):
     """The cleaned-order fields predict_one needs (refund_requested is not an input)."""
     model_config = ConfigDict(extra="forbid")
-    order_id: str = Field(pattern=r"^ORD\d{6}$")
+    order_id: str = Field(pattern=r"^ORD[0-9]{6}$")
     customer_id: str = Field(pattern=r"^C\d{4,}$")
     order_date: str = Field(pattern=r"^(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})$",
                             description="YYYY-MM-DD (cleaned file) or DD-MM-YYYY (raw file)")

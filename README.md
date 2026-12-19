@@ -61,6 +61,8 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 A full rebuild from an empty `data/processed/`, `models/` and `docs/` was checked: the raw files match the committed ones byte for byte and every report number is identical; only measured run times differ.
 
+Run `python -m unittest discover -s tests -v` after setup with the saved models and data. The tests exercise routing, validation, memory and policy answers.
+
 ## Repository layout
 
 ```text
@@ -84,15 +86,19 @@ src/llm.py             Part D  build_prompt and mock_llm
 src/rag_experiments.py Part D  evaluation and report
 src/tools.py           Part E  the four agent tools
 src/memory.py          Part E  Memory (buffer, key facts, vector recall, context guard)
+src/order_ids.py       Part E  shared validation of order references
 src/agent.py           Part E  run_agent and the rule table
 src/agent_experiments.py Part E scripted session and scenarios
 src/api_log.py         Part F  request log and batch-versus-real-time timing
+tests/test_care.py     Parts D-E  regression tests
 models/                serialized models, feature list and model_registry.md
 prompts/system_prompt.md  static part of the prompt (Goal, Constraint, Format, Example)
 docs/                  data_audit, eda_findings, modelling_report, text_report, rag_report, agent_report, api_log
 ```
 
 ## Versions used
+
+The original training environment is listed below. The updated retrieval, agent and API reports were rerun with Python 3.12.14 and the pinned libraries using CPU builds of PyTorch and XGBoost.
 
 | item | version |
 |---|---|
@@ -122,10 +128,10 @@ All numbers are copied from the reports in `docs/` (test sets: 800 orders, 180 t
 | B | always "no refund" | test accuracy | 0.8938 | modelling_report section 3 |
 | C | TF-IDF + logistic regression | test macro-F1 | 0.9443 | text_report section 4 |
 | C | MiniLM embeddings + MLP (used for routing) | test macro-F1 | 0.9722 | text_report section 5 |
-| D | semantic retrieval, section chunks | hit@1 / hit@3 | 10/12 (83.3%) / 11/12 (91.7%) | rag_report section 4 |
-| D | semantic retrieval, fixed-size chunks | hit@1 / hit@3 | 10/12 (83.3%) / 11/12 (91.7%) | rag_report section 4 |
+| D | expanded semantic retrieval, section chunks | hit@1 / hit@3 | 12/12 (100.0%) / 12/12 (100.0%) | rag_report section 4 |
+| D | expanded semantic retrieval, fixed-size chunks | hit@1 / hit@3 | 11/12 (91.7%) / 11/12 (91.7%) | rag_report section 4 |
 | D | keyword baseline | hit@1 / hit@3 | 5/12 (41.7%) / 8/12 (66.7%) | rag_report section 4 |
-| D | grounded answers, MIN_SCORE = 0.24 | in-scope correct / out-of-scope refused | 9/12 / 3/3 | rag_report section 5 |
+| D | grounded answers, MIN_SCORE = 0.24 | in-scope correct / out-of-scope refused | 12/12 / 3/3 | rag_report section 5 |
 | E | agent scenarios | matching expected result | 8/8 | agent_report section 4 |
 
 ## Model card
@@ -152,7 +158,7 @@ The absolute gaps are 0.065 (share flagged), 0.108 (recall) and 0.058 (precision
 - Cleaning medians, IQR fences and the K-Means segments were fitted on all 4,000 orders before the split (a stated simplification).
 - Precision is low: about two of three flags are false alarms.
 - Features like `actual_delivery_min` are only known after delivery, so the model scores delivered orders, not orders in flight.
-- The ticket router and the policy retriever both fail on tickets with two complaints and on paraphrases with no shared vocabulary (see the error tables in `docs/text_report.md` and `docs/rag_report.md`).
+- The ticket router can confuse two complaints in one ticket. Query expansion improved policy answers from 9/12 to 12/12 on the same questions used to refine the search rules. This score does not estimate accuracy on unseen messages. See `docs/rag_report.md` for the unexpanded baseline.
 
 **Human oversight rule.** A care executive must review every order the model flags before any customer-facing action other than the automatic P01 credit. No refund may be rejected automatically because of a risk score (policy P12: high-risk orders are reviewed by a human before any automatic rejection). The agent's answers quote policy text only, and anything it cannot ground ends in `No policy found for this question.` and a hand-off to a person.
 

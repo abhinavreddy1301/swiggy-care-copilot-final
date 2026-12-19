@@ -18,16 +18,20 @@ Every transcript and table below is written by `python -m src.agent_experiments`
 | rule | condition (checked in this order) | tools called | answer source |
 |---|---|---|---|
 | R1 | message is empty or whitespace only | none | polite refusal |
-| R2 | a token `ORD<digits>` is present but is not `ORD` + exactly 6 digits | none | polite refusal asking for the correct ID |
+| R2 | an order reference (including mixed letters and digits) fails the format `ORD` + exactly 6 digits | none | polite refusal asking for the correct ID |
 | R3 | memory question ("remind me", "what is my name", "which order", "what did I ask", "earlier") and no order ID | none | key facts, or vector-memory recall for "what did I ask / earlier", first Context chunk tagged [MEMORY] |
 | R4 | a well-formed order ID is in the message, **whatever the ticket category** | `get_order_details`; if found, `check_delay_compensation` and `predict_refund_risk`; if not found, stop | P01 compensation result (first chunk, tagged P01), then the order details and risk as tool chunks; not found -> polite refusal |
 | R5 | no order ID, but the message is about lateness or compensation (late, delay, compensation, credit, wait, ...) and a `last_order_id` is remembered | same as R4 with the remembered ID | same as R4 |
 | R6 | first turn that only introduces the customer (name or city found, no question, no complaint) | none | greeting built from key facts, tagged [MEMORY] |
 | R7 | anything else: a policy question, or a complaint without an order ID | `search_policy` | top policy section if its cosine score >= MIN_SCORE (0.24), otherwise `No policy found for this question.` |
 
-The ticket category from `classify_ticket` is computed for every non-empty message and recorded in the
-trace; it does not override R4/R5 (an order ID always triggers the order tools) and only labels the
-policy path (R7). For every turn that reaches the Observe stage, the prompt contains: the main
+R7 uses the predicted class when confidence reaches 0.80 and the text contains a matching cue.
+For example, a refund status prediction plus “refund” adds “refund timelines” to the search.
+Other hints cover delivery delays, missing items, food quality, payment failures and app problems.
+The confidence cutoff is a heuristic. Without supporting evidence R7 searches the original question.
+Both paths use Part D query expansion, score every section and apply the same refusal threshold.
+The classifier cannot override validation, order lookup or memory rules.
+For every turn that reaches the Observe stage, the prompt contains: the main
 chunk(s) first, then the key facts (`[MEMORY] Key facts: ...`), then the two recalled turns
 (`[MEMORY] Recalled turn n ...`), and the buffer view in the History section.
 
@@ -175,7 +179,7 @@ Remind me which order I complained about and what is my name?
 
 **8 of 8 scenarios match.** Scenarios 1 to 5 also call `predict_refund_risk` (rule R4: any valid order is scored for refund risk); the delay and amount come from `check_delay_compensation`, including the boundary cases 30 (INR 50) and 29 (INR 0).
 
-## 5. Validation behaviour (three refusals)
+## 5. Validation behaviour
 
 **Malformed order ID** - input `'Where is ORD00026?'`; tools called: none (0 call(s)).
 
@@ -187,6 +191,21 @@ Answer: "Sorry, ORD00026 does not look like a valid order ID. Order IDs are ORD 
   "thought": "ORD00026 is not a valid order ID (it must be ORD followed by exactly six digits), so I must not call any tool and should ask for the correct ID.",
   "action": "none (validation failed)",
   "action_input": "Where is ORD00026?",
+  "observation": "refused before any tool call"
+ }
+]
+```
+
+**Mixed letters and digits** - input `'Where is ORD12ABC?'`; tools called: none (0 call(s)).
+
+Answer: "Sorry, ORD12ABC does not look like a valid order ID. Order IDs are ORD followed by six digits (for example ORD000026). Could you please check it and send it again?"
+
+```json
+[
+ {
+  "thought": "ORD12ABC is not a valid order ID (it must be ORD followed by exactly six digits), so I must not call any tool and should ask for the correct ID.",
+  "action": "none (validation failed)",
+  "action_input": "Where is ORD12ABC?",
   "observation": "refused before any tool call"
  }
 ]
